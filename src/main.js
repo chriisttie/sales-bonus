@@ -19,12 +19,20 @@ function calculateSimpleRevenue(purchase, _product) {
   const quantity = Math.max(0, purchase.quantity || 0);
   // функция Math.max возвращает наибольшее значение.
   // Оператор || означает, что берется либо purchase.quantity, либо если его нет, он 0, null, undefined, то ноль.
+  //  Здесь берем количество продаж.
 
   const discount = Math.min(100, Math.max(0, purchase.discount || 0));
-  return 0;
-}
+  // Здесь берем скидку. Минимальное значение или 100.
+  // В мин. значении берем скидку из записях о покупке (purchase), если ее нет то ноль.
 
-return price * quantity * (1 - discount / 100);
+  if (SalePrice < 0 || !isFinite(SalePrice)) {
+    // isFinite функция, которая проверяет, что число обычное и конечное, а не NaN, infinity, буквы и тд.
+    // а здесь !, который означает инверсию функции - т.е. если прайс меньше нуля или не конечное, не обычное число, то {}
+    console.error("Некорректная цена", { SalePrice, purchase, _product });
+    return 0;
+  }
+  return SalePrice * quantity * (1 - discount / 100);
+}
 
 /**
  * Функция для расчета бонусов
