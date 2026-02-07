@@ -1,4 +1,4 @@
-/**
+/** часть 1
  * Функция для расчета выручки
  * @param purchase запись о покупке
  * @param _product карточка товара
@@ -34,7 +34,7 @@ function calculateSimpleRevenue(purchase, _product) {
   return SalePrice * quantity * (1 - discount / 100);
 }
 
-/**
+/**  часть 2
  * Функция для расчета бонусов
  * @param index порядковый номер в отсортированном массиве
  * @param total общее число продавцов
@@ -43,6 +43,17 @@ function calculateSimpleRevenue(purchase, _product) {
  */
 function calculateBonusByProfit(index, total, seller) {
   // @TODO: Расчет бонуса от позиции в рейтинге
+  const { profit } = seller;
+
+  if (index === 0) {
+    return profit * 0.15; //если первое место (номер 0) - то 15% бонусов
+  } else if (index === 1 || index === 2) {
+    return profit * 0.1; // аналогично 10% для второго и третьего мест
+  } else if (index === total - 1) {
+    return 0;
+  } else {
+    return profit * 0.05; // пять процентов бонусов всем, кроме самого последнего места
+  }
 }
 
 /**
