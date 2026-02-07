@@ -5,8 +5,26 @@
  * @returns {number}
  */
 function calculateSimpleRevenue(purchase, _product) {
-   // @TODO: Расчет выручки от операции
+  // @TODO: Расчет выручки от операции
+  // Сначала проверяю, есть ли товар
+  if (!_product) {
+    console.error("Товар не указан");
+    return 0;
+  }
+
+  const SalePrice = purchase.sale_price ?? _product.sale_price ?? 0;
+  // В значение SalePrice идет цена либо из purchase, либо из _product, либо ноль.
+  // оператор ?? возвращает правую часть, только если левая null или undefined.
+
+  const quantity = Math.max(0, purchase.quantity || 0);
+  // функция Math.max возвращает наибольшее значение.
+  // Оператор || означает, что берется либо purchase.quantity, либо если его нет, он 0, null, undefined, то ноль.
+
+  const discount = Math.min(100, Math.max(0, purchase.discount || 0));
+  return 0;
 }
+
+return price * quantity * (1 - discount / 100);
 
 /**
  * Функция для расчета бонусов
@@ -16,7 +34,7 @@ function calculateSimpleRevenue(purchase, _product) {
  * @returns {number}
  */
 function calculateBonusByProfit(index, total, seller) {
-    // @TODO: Расчет бонуса от позиции в рейтинге
+  // @TODO: Расчет бонуса от позиции в рейтинге
 }
 
 /**
@@ -26,19 +44,12 @@ function calculateBonusByProfit(index, total, seller) {
  * @returns {{revenue, top_products, bonus, name, sales_count, profit, seller_id}[]}
  */
 function analyzeSalesData(data, options) {
-    // @TODO: Проверка входных данных
-
-    // @TODO: Проверка наличия опций
-
-    // @TODO: Подготовка промежуточных данных для сбора статистики
-
-    // @TODO: Индексация продавцов и товаров для быстрого доступа
-
-    // @TODO: Расчет выручки и прибыли для каждого продавца
-
-    // @TODO: Сортировка продавцов по прибыли
-
-    // @TODO: Назначение премий на основе ранжирования
-
-    // @TODO: Подготовка итоговой коллекции с нужными полями
+  // @TODO: Проверка входных данных
+  // @TODO: Проверка наличия опций
+  // @TODO: Подготовка промежуточных данных для сбора статистики
+  // @TODO: Индексация продавцов и товаров для быстрого доступа
+  // @TODO: Расчет выручки и прибыли для каждого продавца
+  // @TODO: Сортировка продавцов по прибыли
+  // @TODO: Назначение премий на основе ранжирования
+  // @TODO: Подготовка итоговой коллекции с нужными полями
 }
