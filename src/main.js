@@ -12,7 +12,7 @@ function calculateSimpleRevenue(purchase, _product) {
     return 0;
   }
 
-  const SalePrice = purchase.sale_price ?? _product.sale_price ?? 0;
+  const salePrice = purchase.sale_price ?? _product.sale_price ?? 0;
   // В значение SalePrice идет цена либо из purchase, либо из _product, либо ноль.
   // оператор ?? возвращает правую часть, только если левая null или undefined.
 
@@ -25,13 +25,13 @@ function calculateSimpleRevenue(purchase, _product) {
   // Здесь берем скидку. Минимальное значение или 100.
   // В мин. значении берем скидку из записях о покупке (purchase), если ее нет то ноль.
 
-  if (SalePrice < 0 || !isFinite(SalePrice)) {
+  if (salePrice < 0 || !isFinite(salePrice)) {
     // isFinite функция, которая проверяет, что число обычное и конечное, а не NaN, infinity, буквы и тд.
     // а здесь !, который означает инверсию функции - т.е. если прайс меньше нуля или не конечное, не обычное число, то {}
-    console.error("Некорректная цена", { SalePrice, purchase, _product });
+    console.error("Некорректная цена", { salePrice, purchase, _product });
     return 0;
   }
-  return SalePrice * quantity * (1 - discount / 100);
+  return salePrice * quantity * (1 - discount / 100);
 }
 
 /**  часть 2
@@ -56,19 +56,143 @@ function calculateBonusByProfit(index, total, seller) {
   }
 }
 
-/**
+/** часть 3
  * Функция для анализа данных продаж
  * @param data
  * @param options
  * @returns {{revenue, top_products, bonus, name, sales_count, profit, seller_id}[]}
  */
 function analyzeSalesData(data, options) {
-  // @TODO: Проверка входных данных
-  // @TODO: Проверка наличия опций
-  // @TODO: Подготовка промежуточных данных для сбора статистики
-  // @TODO: Индексация продавцов и товаров для быстрого доступа
-  // @TODO: Расчет выручки и прибыли для каждого продавца
-  // @TODO: Сортировка продавцов по прибыли
-  // @TODO: Назначение премий на основе ранжирования
-  // @TODO: Подготовка итоговой коллекции с нужными полями
+  // 1 @TODO: Проверка входных данных
+  if (data == null || typeof data !== "object" || Array.isArray(data)) {
+    //если дата равна null или undefined, тип даты это не объект, дата это массив, то ошибка
+    throw new Error("Data must be a plain object");
+  }
+  const fields = ["purchase_records", "products", "sellers"]; //три обязательных поля в массиве
+  fields.forEach((field) => {
+    //функция выполняется для каждого элемента массива
+    const value = data[field]; //значение = дата из поля
+    if (!Array.isArray(value)) {
+      //если значение не массив, то ошибка
+      throw new Error(`Missing or invalid array: data.${field}`);
+    }
+    if (!value.length) {
+      //если длина массива ноль или не найдена, то ошибка
+      throw new Error(`Empty array not allowed: data.${field}`);
+    }
+  });
+
+  // 2 @TODO: Проверка наличия опций
+
+  const {
+    profitMargin: profMarginOption,
+    calculateRevenue: calcRevOption,
+    calculateBonus: calcBonusOption,
+  } = options;
+
+  // Устанавливаю функции по умолчанию, если они не переданы
+  const calculateRevenue =
+    typeof calcRevOption === "function"
+      ? calcRevOption
+      : calculateSimpleRevenue;
+
+  const calculateBonus =
+    typeof calcBonusOption === "function"
+      ? calcBonusOption
+      : calculateBonusByProfit;
+
+  // Проверяю profitMargin если он задан
+  if (profMarginOption !== undefined) {
+    if (
+      typeof profMarginOption !== "number" ||
+      profMarginOption < 0 ||
+      profMarginOption > 1
+    ) {
+      throw new Error("profitMargin must be a number between 0 and 1");
+    }
+  }
+
+  // 3 @TODO: Подготовка промежуточных данных для сбора статистики
+
+  const sellerStats = data.sellers.map((seller) => ({
+    seller_id: seller.id,
+    name: `${seller.first_name} ${seller.last_name}`,
+    revenue: 0,
+    profit: 0,
+    sales_count: 0,
+    products_sold: {},
+    top_products: [],
+  }));
+
+  // 4 @TODO: Индексация продавцов и товаров для быстрого доступа через циклы
+
+  const sellerIndex = {};
+  for (let seller of sellerStats) {
+    sellerIndex[seller.seller_id] = seller;
+  }
+  const productIndex = {};
+  for (let product of data.products) {
+    productIndex[product.sku] = product;
+  }
+
+  // 5 @TODO: Расчет выручки и прибыли для каждого продавца
+
+  data.purchase_records.forEach((record) => {
+    const seller = sellerIndex[record.seller_id];
+    if (!seller) {
+      console.warn(`Продавец с id "${record.seller_id}"
+            не найден.`);
+      return;
+    }
+    seller.sales_count += 1;
+    let recordRevenue = 0;
+    record.items.forEach((item) => {
+      const product = productIndex[item.sku];
+      if (!product) {
+        console.warn(`Товар с sku "${item.sku}"
+                не найден в каталоге.`);
+        return;
+      }
+      const itemRevenue = Math.round(calcRevOption(item, product) * 100) / 100;
+      recordRevenue = Math.round((recordRevenue + itemRevenue) * 100) / 100;
+      const cost =
+        Math.round(product.purchase_price * item.quantity * 100) / 100;
+      const profit = Math.round((itemRevenue - cost) * 100) / 100;
+      seller.profit = Math.round((seller.profit + profit) * 100) / 100;
+
+      if (!seller.products_sold[item.sku]) {
+        seller.products_sold[item.sku] = 0;
+      }
+      seller.products_sold[item.sku] += item.quantity;
+    });
+    seller.revenue = Math.round((seller.revenue + recordRevenue) * 100) / 100;
+  });
+
+  // 6 @TODO: Сортировка продавцов по прибыли
+
+  sellerStats.sort((a, b) => b.profit - a.profit);
+
+  // 7 @TODO: Назначение премий на основе ранжирования
+
+  const totalSellers = sellerStats.length;
+  sellerStats.forEach((seller, index) => {
+    seller.bonus =
+      Math.round(calcBonusOption(index, totalSellers, seller) * 100) / 100;
+    seller.top_products = Object.entries(seller.products_sold)
+      .map(([sku, quantity]) => ({ sku, quantity }))
+      .sort((a, b) => b.quantity - a.quantity)
+      .slice(0, 10);
+  });
+
+  // 8 @TODO: Подготовка итоговой коллекции с нужными полями
+
+  return sellerStats.map((seller) => ({
+    seller_id: seller.seller_id,
+    name: seller.name,
+    revenue: Math.round(seller.revenue * 100) / 100,
+    profit: Math.round(seller.profit * 100) / 100,
+    sales_count: seller.sales_count,
+    top_products: seller.top_products,
+    bonus: Math.round(seller.bonus * 100) / 100,
+  }));
 }
