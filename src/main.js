@@ -202,7 +202,22 @@ function analyzeSalesData(data, options) {
 
   // 8 @TODO: Подготовка итоговой коллекции с нужными полями
 
-  return sellerStats.map((seller) => ({
+  const result = sellerStats.map((seller) => ({
+    seller_id: seller.seller_id,
+    name: seller.name,
+    revenue: +Number(seller.revenue || 0).toFixed(2),
+    profit: +Number(seller.profit || 0).toFixed(2),
+    sales_count: seller.sales_count,
+    top_products: (seller.top_products || []).map((product) => ({
+      sku: product.sku,
+      quantity: product.quantity,
+    })),
+    bonus: +Number(seller.bonus || 0).toFixed(2),
+  }));
+
+  return result;
+
+  /* return sellerStats.map((seller) => ({
     seller_id: seller.seller_id,
     name: seller.name,
     revenue: Math.round(seller.revenue * 100) / 100,
@@ -210,5 +225,5 @@ function analyzeSalesData(data, options) {
     sales_count: seller.sales_count,
     top_products: seller.top_products,
     bonus: Math.round(seller.bonus * 100) / 100,
-  }));
+  })); */
 }
