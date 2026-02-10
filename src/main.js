@@ -4,7 +4,7 @@
  * @param _product карточка товара
  * @returns {number}
  */
-function calculateSimpleRevenue(purchase, _product) {
+/*               function calculateSimpleRevenue(purchase, _product) {
   // @TODO: Расчет выручки от операции
   // Сначала проверяю, есть ли товар
   if (!_product) {
@@ -12,7 +12,7 @@ function calculateSimpleRevenue(purchase, _product) {
     return 0;
   }
 
-  /* const salePrice = purchase.sale_price ?? _product.price ?? 0;
+  const salePrice = purchase.sale_price ?? _product.price ?? 0;
   // В значение SalePrice идет цена либо из purchase, либо из _product, либо ноль.
   // оператор ?? возвращает правую часть, только если левая null или undefined.
 
@@ -31,20 +31,26 @@ function calculateSimpleRevenue(purchase, _product) {
     console.error("Некорректная цена", { salePrice, purchase, _product });
     return 0;
   }
-  return salePrice * quantity * (1 - discount / 100); */
-  
-  const quantity = Math.max(0, purchase.quantity || 0);
+  return salePrice * quantity * (1 - discount / 100);                          
+}                          */
 
-  // Если в чеке указана итоговая цена — используем её напрямую
-  if (purchase.sale_price != null) {
-    return purchase.sale_price * quantity;
+function calculateSimpleRevenue(purchase, _product) {
+  // @TODO: Расчет выручки от операции
+  // Сначала проверяю, есть ли товар
+  if (!_product) {
+    console.error("Товар не указан");
+    return 0;
   }
+  const discount = Number(purchase.discount ?? 0);
+  const sale_price = Number(
+    purchase.sale_price ?? _product?.sale_price ?? purchase.price ?? 0,
+  );
+  const quantity = Number(purchase.quantity ?? 0);
 
-  // Иначе считаем из цены каталога и скидки
-  const basePrice = _product.price ?? 0;
-  const discount = Math.min(100, Math.max(0, purchase.discount || 0));
-  const finalPrice = basePrice * (1 - discount / 100);
-  return finalPrice * quantity;
+  const discountFactor = 1 - discount / 100;
+  const safeDiscountFactor = isFinite(discountFactor) ? discountFactor : 1;
+  const revenue = sale_price * quantity * safeDiscountFactor;
+  return Number(revenue || 0);
 }
 
 /**  часть 2
@@ -111,7 +117,7 @@ function analyzeSalesData(data, options) {
     throw new Error("calculateBonus must be a function");
   }
 
-  // profitMargin проверяю отдельно
+  // profitMargin проверю отдельно
 
   const { profitMargin } = options;
   if (profitMargin !== undefined) {
