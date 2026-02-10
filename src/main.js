@@ -12,7 +12,7 @@ function calculateSimpleRevenue(purchase, _product) {
     return 0;
   }
 
-  const salePrice = purchase.sale_price ?? _product.price ?? 0;
+  /* const salePrice = purchase.sale_price ?? _product.price ?? 0;
   // В значение SalePrice идет цена либо из purchase, либо из _product, либо ноль.
   // оператор ?? возвращает правую часть, только если левая null или undefined.
 
@@ -31,7 +31,20 @@ function calculateSimpleRevenue(purchase, _product) {
     console.error("Некорректная цена", { salePrice, purchase, _product });
     return 0;
   }
-  return salePrice * quantity * (1 - discount / 100);
+  return salePrice * quantity * (1 - discount / 100); */
+  
+  const quantity = Math.max(0, purchase.quantity || 0);
+
+  // Если в чеке указана итоговая цена — используем её напрямую
+  if (purchase.sale_price != null) {
+    return purchase.sale_price * quantity;
+  }
+
+  // Иначе считаем из цены каталога и скидки
+  const basePrice = _product.price ?? 0;
+  const discount = Math.min(100, Math.max(0, purchase.discount || 0));
+  const finalPrice = basePrice * (1 - discount / 100);
+  return finalPrice * quantity;
 }
 
 /**  часть 2
@@ -84,29 +97,28 @@ function analyzeSalesData(data, options) {
 
   // 2 @TODO: Проверка наличия опций
 
-  const {
-    profitMargin: profMarginOption,
-    calculateRevenue: calcRevOption,
-    calculateBonus: calcBonusOption,
-  } = options;
+  if (!options || typeof options !== "object") {
+    throw new Error("Options must be an object");
+  }
 
-  // Устанавливаю функции по умолчанию, если они не переданы
-  const calculateRevenue =
-    typeof calcRevOption === "function"
-      ? calcRevOption
-      : calculateSimpleRevenue;
+  const { calculateRevenue, calculateBonus } = options;
 
-  const calculateBonus =
-    typeof calcBonusOption === "function"
-      ? calcBonusOption
-      : calculateBonusByProfit;
+  if (typeof calculateRevenue !== "function") {
+    throw new Error("calculateRevenue must be a function");
+  }
 
-  // Проверяю profitMargin если он задан
-  if (profMarginOption !== undefined) {
+  if (typeof calculateBonus !== "function") {
+    throw new Error("calculateBonus must be a function");
+  }
+
+  // profitMargin проверяю отдельно
+
+  const { profitMargin } = options;
+  if (profitMargin !== undefined) {
     if (
-      typeof profMarginOption !== "number" ||
-      profMarginOption < 0 ||
-      profMarginOption > 1
+      typeof profitMargin !== "number" ||
+      profitMargin < 0 ||
+      profitMargin > 1
     ) {
       throw new Error("profitMargin must be a number between 0 and 1");
     }
