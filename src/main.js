@@ -153,19 +153,18 @@ function analyzeSalesData(data, options) {
                 не найден в каталоге.`);
         return;
       }
-      const itemRevenue = Math.round(calcRevOption(item, product) * 100) / 100;
-      recordRevenue = Math.round((recordRevenue + itemRevenue) * 100) / 100;
-      const cost =
-        Math.round(product.purchase_price * item.quantity * 100) / 100;
-      const profit = Math.round((itemRevenue - cost) * 100) / 100;
-      seller.profit = Math.round((seller.profit + profit) * 100) / 100;
+      const itemRevenue = calcRevOption(item, product);
+      recordRevenue += itemRevenue;
+      const cost = product.purchase_price * item.quantity;
+      const profit = itemRevenue - cost;
+      seller.profit += profit;
 
       if (!seller.products_sold[item.sku]) {
         seller.products_sold[item.sku] = 0;
       }
       seller.products_sold[item.sku] += item.quantity;
     });
-    seller.revenue = Math.round((seller.revenue + recordRevenue) * 100) / 100;
+    seller.revenue += recordRevenue;
   });
 
   // 6 @TODO: Сортировка продавцов по прибыли
@@ -176,8 +175,7 @@ function analyzeSalesData(data, options) {
 
   const totalSellers = sellerStats.length;
   sellerStats.forEach((seller, index) => {
-    seller.bonus =
-      Math.round(calcBonusOption(index, totalSellers, seller) * 100) / 100;
+    seller.bonus = calcBonusOption(index, totalSellers, seller);
     seller.top_products = Object.entries(seller.products_sold)
       .map(([sku, quantity]) => ({ sku, quantity }))
       .sort((a, b) => b.quantity - a.quantity)
