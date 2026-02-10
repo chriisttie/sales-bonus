@@ -12,7 +12,7 @@ function calculateSimpleRevenue(purchase, _product) {
     return 0;
   }
 
-  const salePrice = purchase.sale_price ?? _product.sale_price ?? 0;
+  const salePrice = purchase.sale_price ?? _product.price ?? 0;
   // В значение SalePrice идет цена либо из purchase, либо из _product, либо ноль.
   // оператор ?? возвращает правую часть, только если левая null или undefined.
 
@@ -153,7 +153,7 @@ function analyzeSalesData(data, options) {
                 не найден в каталоге.`);
         return;
       }
-      const itemRevenue = calcRevOption(item, product);
+      const itemRevenue = calculateRevenue(item, product);
       recordRevenue += itemRevenue;
       const cost = product.purchase_price * item.quantity;
       const profit = itemRevenue - cost;
@@ -175,7 +175,7 @@ function analyzeSalesData(data, options) {
 
   const totalSellers = sellerStats.length;
   sellerStats.forEach((seller, index) => {
-    seller.bonus = calcBonusOption(index, totalSellers, seller);
+    seller.bonus = calculateBonus(index, totalSellers, seller);
     seller.top_products = Object.entries(seller.products_sold)
       .map(([sku, quantity]) => ({ sku, quantity }))
       .sort((a, b) => b.quantity - a.quantity)
