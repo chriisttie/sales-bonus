@@ -216,4 +216,14 @@ function analyzeSalesData(data, options) {
   }));
 
   return result;
+
+  /* return sellerStats.map((seller) => ({
+    seller_id: seller.seller_id,
+    name: seller.name,
+    revenue: Math.round(seller.revenue * 100) / 100,
+    profit: Math.round(seller.profit * 100) / 100,
+    sales_count: seller.sales_count,
+    top_products: seller.top_products,
+    bonus: Math.round(seller.bonus * 100) / 100,
+  })); */
 }
