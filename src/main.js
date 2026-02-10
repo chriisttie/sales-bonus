@@ -203,7 +203,7 @@ function analyzeSalesData(data, options) {
   // 8 @TODO: Подготовка итоговой коллекции с нужными полями
 
   const result = sellerStats.map((seller) => ({
-    seller_id: seller.seller_id,
+    seller_id: seller.id,
     name: seller.name,
     revenue: +Number(seller.revenue || 0).toFixed(2),
     profit: +Number(seller.profit || 0).toFixed(2),
