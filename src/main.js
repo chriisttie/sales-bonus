@@ -61,20 +61,23 @@ function calculateSimpleRevenue(purchase, _product) {
   }
 
   const discount = Number(purchase.discount ?? 0);
-  const sale_price = Number(
-    purchase.sale_price ?? _product?.sale_price ?? purchase.price ?? 0,
-  );
+  const sale_price = Number(purchase.sale_price ?? _product?.sale_price ?? 0);
   const quantity = Number(purchase.quantity ?? 1); // было 0, теперь 1
 
-  if (quantity <= 0) return 0;
+  if (quantity <= 0 || sale_price <= 0) {
+    return 0;
+  }
+
+  const priceInCents = Math.round(sale_price * 100);
+  const totalCentsBeforeDiscount = priceInCents * quantity;
 
   const clampedDiscount = Math.max(0, Math.min(100, discount));
-  const discountFactor = 1 - clampedDiscount / 100;
 
-  const revenue = sale_price * quantity * discountFactor;
+  const totalCentsAfterDiscount = Math.round(
+    (totalCentsBeforeDiscount * (100 - clampedDiscount)) / 100,
+  );
 
-  // Точное округление до 2 знаков
-  return Math.round(revenue * 100) / 100;
+  return totalCentsAfterDiscount / 100;
 }
 
 /**  часть 2
@@ -193,31 +196,40 @@ function analyzeSalesData(data, options) {
   data.purchase_records.forEach((record) => {
     const seller = sellerIndex[record.seller_id];
     if (!seller) {
-      console.warn(`Продавец с id "${record.seller_id}"
-            не найден.`);
+      console.warn(`Продавец с id "${record.seller_id}" не найден.`);
       return;
     }
     seller.sales_count += 1;
     let recordRevenue = 0;
+    let recordProfit = 0;
+
     record.items.forEach((item) => {
       const product = productIndex[item.sku];
       if (!product) {
-        console.warn(`Товар с sku "${item.sku}"
-                не найден в каталоге.`);
+        console.warn(`Товар с sku "${item.sku}" не найден в каталоге.`);
         return;
       }
+
       const itemRevenue = calculateRevenue(item, product);
-      recordRevenue += itemRevenue;
+      // Округляю каждый вклад до 2 знаков сразу
+      const roundedItemRevenue = Math.round(itemRevenue * 100) / 100;
+
       const cost = product.purchase_price * item.quantity;
-      const profit = itemRevenue - cost;
-      seller.profit += profit;
+      const itemProfit = roundedItemRevenue - cost;
+      const roundedItemProfit = Math.round(itemProfit * 100) / 100;
+
+      recordRevenue =
+        Math.round((recordRevenue + roundedItemRevenue) * 100) / 100;
+      recordProfit = Math.round((recordProfit + roundedItemProfit) * 100) / 100;
 
       if (!seller.products_sold[item.sku]) {
         seller.products_sold[item.sku] = 0;
       }
       seller.products_sold[item.sku] += item.quantity;
     });
-    seller.revenue += recordRevenue;
+
+    seller.revenue = Math.round((seller.revenue + recordRevenue) * 100) / 100;
+    seller.profit = Math.round((seller.profit + recordProfit) * 100) / 100;
   });
 
   // 6 @TODO: Сортировка продавцов по прибыли
@@ -240,25 +252,15 @@ function analyzeSalesData(data, options) {
   const result = sellerStats.map((seller) => ({
     seller_id: seller.seller_id,
     name: seller.name,
-    revenue: +Number(seller.revenue || 0).toFixed(2),
-    profit: +Number(seller.profit || 0).toFixed(2),
+    revenue: Math.round((seller.revenue || 0) * 100) / 100,
+    profit: Math.round((seller.profit || 0) * 100) / 100,
     sales_count: seller.sales_count,
     top_products: (seller.top_products || []).map((product) => ({
       sku: product.sku,
       quantity: product.quantity,
     })),
-    bonus: +Number(seller.bonus || 0).toFixed(2),
+    bonus: Math.round((seller.bonus || 0) * 100) / 100,
   }));
 
   return result;
-
-  /* return sellerStats.map((seller) => ({
-    seller_id: seller.seller_id,
-    name: seller.name,
-    revenue: Math.round(seller.revenue * 100) / 100,
-    profit: Math.round(seller.profit * 100) / 100,
-    sales_count: seller.sales_count,
-    top_products: seller.top_products,
-    bonus: Math.round(seller.bonus * 100) / 100,
-  })); */
 }
