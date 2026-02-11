@@ -34,6 +34,7 @@
   return salePrice * quantity * (1 - discount / 100);                          
 }                          */
 
+/* ПРОВЕРКА ДРУГОГО РЕШЕНИЯ 
 function calculateSimpleRevenue(purchase, _product) {
   // @TODO: Расчет выручки от операции
   // Сначала проверяю, есть ли товар
@@ -51,6 +52,29 @@ function calculateSimpleRevenue(purchase, _product) {
   const safeDiscountFactor = isFinite(discountFactor) ? discountFactor : 1;
   const revenue = sale_price * quantity * safeDiscountFactor;
   return Number(revenue || 0);
+} */
+
+function calculateSimpleRevenue(purchase, _product) {
+  if (!_product) {
+    console.error("Товар не указан");
+    return 0;
+  }
+
+  const discount = Number(purchase.discount ?? 0);
+  const sale_price = Number(
+    purchase.sale_price ?? _product?.sale_price ?? purchase.price ?? 0,
+  );
+  const quantity = Number(purchase.quantity ?? 1); // было 0, теперь 1
+
+  if (quantity <= 0) return 0;
+
+  const clampedDiscount = Math.max(0, Math.min(100, discount));
+  const discountFactor = 1 - clampedDiscount / 100;
+
+  const revenue = sale_price * quantity * discountFactor;
+
+  // Точное округление до 2 знаков
+  return Math.round(revenue * 100) / 100;
 }
 
 /**  часть 2
