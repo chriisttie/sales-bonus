@@ -98,17 +98,6 @@ function analyzeSalesData(data, options) {
     throw new Error("Missing required field: data.purchase_records");
   }
 
-  // Затем проверка, что они — массивы и не пустые
-  const fields = ["sellers", "products", "purchase_records"];
-  fields.forEach((field) => {
-    if (!Array.isArray(data[field])) {
-      throw new Error(`Field data.${field} must be an array`);
-    }
-    if (data[field].length === 0) {
-      throw new Error(`Empty array not allowed: data.${field}`);
-    }
-  });
-  
   const fields = ["purchase_records", "products", "sellers"]; //три обязательных поля в массиве
   fields.forEach((field) => {
     //функция выполняется для каждого элемента массива
