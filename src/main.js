@@ -87,6 +87,28 @@ function analyzeSalesData(data, options) {
     //если дата равна null или undefined, тип даты это не объект, дата это массив, то ошибка
     throw new Error("Data must be a plain object");
   }
+  // После проверки, что data объект
+  if (!data.sellers) {
+    throw new Error("Missing required field: data.sellers");
+  }
+  if (!data.products) {
+    throw new Error("Missing required field: data.products");
+  }
+  if (!data.purchase_records) {
+    throw new Error("Missing required field: data.purchase_records");
+  }
+
+  // Затем проверка, что они — массивы и не пустые
+  const fields = ["sellers", "products", "purchase_records"];
+  fields.forEach((field) => {
+    if (!Array.isArray(data[field])) {
+      throw new Error(`Field data.${field} must be an array`);
+    }
+    if (data[field].length === 0) {
+      throw new Error(`Empty array not allowed: data.${field}`);
+    }
+  });
+  
   const fields = ["purchase_records", "products", "sellers"]; //три обязательных поля в массиве
   fields.forEach((field) => {
     //функция выполняется для каждого элемента массива
