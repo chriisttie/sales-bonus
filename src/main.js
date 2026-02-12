@@ -4,55 +4,8 @@
  * @param _product карточка товара
  * @returns {number}
  */
-/*               function calculateSimpleRevenue(purchase, _product) {
-  // @TODO: Расчет выручки от операции
-  // Сначала проверяю, есть ли товар
-  if (!_product) {
-    console.error("Товар не указан");
-    return 0;
-  }
 
-  const salePrice = purchase.sale_price ?? _product.price ?? 0;
-  // В значение SalePrice идет цена либо из purchase, либо из _product, либо ноль.
-  // оператор ?? возвращает правую часть, только если левая null или undefined.
-
-  const quantity = Math.max(0, purchase.quantity || 0);
-  // функция Math.max возвращает наибольшее значение.
-  // Оператор || означает, что берется либо purchase.quantity, либо если его нет, он 0, null, undefined, то ноль.
-  //  Здесь берем количество продаж.
-
-  const discount = Math.min(100, Math.max(0, purchase.discount || 0));
-  // Здесь берем скидку. Минимальное значение или 100.
-  // В мин. значении берем скидку из записях о покупке (purchase), если ее нет то ноль.
-
-  if (salePrice < 0 || !isFinite(salePrice)) {
-    // isFinite функция, которая проверяет, что число обычное и конечное, а не NaN, infinity, буквы и тд.
-    // а здесь !, который означает инверсию функции - т.е. если прайс меньше нуля или не конечное, не обычное число, то {}
-    console.error("Некорректная цена", { salePrice, purchase, _product });
-    return 0;
-  }
-  return salePrice * quantity * (1 - discount / 100);                          
-}                          */
-
-/* ПРОВЕРКА ДРУГОГО РЕШЕНИЯ 
-function calculateSimpleRevenue(purchase, _product) {
-  // @TODO: Расчет выручки от операции
-  // Сначала проверяю, есть ли товар
-  if (!_product) {
-    console.error("Товар не указан");
-    return 0;
-  }
-  const discount = Number(purchase.discount ?? 0);
-  const sale_price = Number(
-    purchase.sale_price ?? _product?.sale_price ?? purchase.price ?? 0,
-  );
-  const quantity = Number(purchase.quantity ?? 0);
-
-  const discountFactor = 1 - discount / 100;
-  const safeDiscountFactor = isFinite(discountFactor) ? discountFactor : 1;
-  const revenue = sale_price * quantity * safeDiscountFactor;
-  return Number(revenue || 0);
-} */
+// @TODO: Расчет выручки от операции
 
 function calculateSimpleRevenue(purchase, _product) {
   if (!_product) {
@@ -60,7 +13,7 @@ function calculateSimpleRevenue(purchase, _product) {
     return 0;
   }
 
-  const discount = Number(purchase.discount ?? 0);
+  const discount = 1 - purchase.discount / 100;
   const sale_price = Number(purchase.sale_price ?? _product?.sale_price ?? 0);
   const quantity = Number(purchase.quantity ?? 1);
 
@@ -68,8 +21,7 @@ function calculateSimpleRevenue(purchase, _product) {
     return 0;
   }
 
-  const clampedDiscount = Math.max(0, Math.min(100, discount));
-  return sale_price * quantity * (1 - clampedDiscount / 100);
+  return sale_price * quantity * discount;
 }
 
 /**
@@ -138,17 +90,6 @@ function analyzeSalesData(data, options) {
     throw new Error("calculateBonus must be a function");
   }
 
-  const { profitMargin } = options;
-  if (profitMargin !== undefined) {
-    if (
-      typeof profitMargin !== "number" ||
-      profitMargin < 0 ||
-      profitMargin > 1
-    ) {
-      throw new Error("profitMargin must be a number between 0 and 1");
-    }
-  }
-
   // 3. Подготовка статистики по продавцам
   const sellerStats = data.sellers.map((seller) => ({
     seller_id: seller.id,
@@ -170,45 +111,36 @@ function analyzeSalesData(data, options) {
     productIndex[product.sku] = product;
   }
 
-  // 5. Расчёт выручки и прибыли БЕЗ ОКРУГЛЕНИЙ
+  // 5. Расчёт выручки и прибыли
   data.purchase_records.forEach((record) => {
     const seller = sellerIndex[record.seller_id];
-    if (!seller) {
-      console.warn(`Продавец с id "${record.seller_id}" не найден.`);
-      return;
-    }
+
     seller.sales_count += 1;
+
+    seller.revenue += record.total_amount - record.total_discount;
 
     record.items.forEach((item) => {
       const product = productIndex[item.sku];
-      if (!product) {
-        console.warn(`Товар с sku "${item.sku}" не найден в каталоге.`);
-        return;
-      }
 
-      // Выручка по товару — БЕЗ ОКРУГЛЕНИЯ!
-      const itemRevenue = calculateRevenue(item, product);
-
-      // Себестоимость — БЕЗ ОКРУГЛЕНИЯ!
+      // Себестоимость
       const cost = product.purchase_price * item.quantity;
 
-      // Прибыль — БЕЗ ОКРУГЛЕНИЯ!
-      const profit = itemRevenue - cost;
+      // Выручка по товару
+      const revenue = calculateRevenue(item, product);
 
-      // Накопление точных значений
-      seller.revenue += itemRevenue;
-      seller.profit += profit;
+      item.revenue = calculateSimpleRevenue(item, product);
+      const profit = revenue - cost;
+      seller.profit += item.revenue - cost;
 
-      // Учёт количества
-      seller.products_sold[item.sku] =
-        (seller.products_sold[item.sku] || 0) + item.quantity;
+      if (!seller.products_sold[item.sku]) seller.products_sold[item.sku] = 0;
+      seller.products_sold[item.sku] += item.quantity;
     });
   });
 
   // 6. Сортировка по прибыли
   sellerStats.sort((a, b) => b.profit - a.profit);
 
-  // 7. Расчёт бонусов (на основе точного profit)
+  // 7. Расчёт бонусов
   const totalSellers = sellerStats.length;
   sellerStats.forEach((seller, index) => {
     seller.bonus = calculateBonus(index, totalSellers, seller);
@@ -218,13 +150,13 @@ function analyzeSalesData(data, options) {
       .slice(0, 10);
   });
 
-  // 8. ФИНАЛЬНОЕ ОКРУГЛЕНИЕ ТОЛЬКО ЗДЕСЬ — через toFixed(2) + унарный +
+  // 8. итоговый отчет
   return sellerStats.map((seller) => ({
     seller_id: seller.seller_id,
     name: seller.name,
     revenue: +seller.revenue.toFixed(2),
     profit: +seller.profit.toFixed(2),
-    sales_count: seller.sales_count,
+    sales_count: +seller.sales_count,
     top_products: (seller.top_products || []).map((p) => ({
       sku: p.sku,
       quantity: p.quantity,
