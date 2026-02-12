@@ -62,59 +62,48 @@ function calculateSimpleRevenue(purchase, _product) {
 
   const discount = Number(purchase.discount ?? 0);
   const sale_price = Number(purchase.sale_price ?? _product?.sale_price ?? 0);
-  const quantity = Number(purchase.quantity ?? 1); // было 0, теперь 1
+  const quantity = Number(purchase.quantity ?? 1);
 
   if (quantity <= 0 || sale_price <= 0) {
     return 0;
   }
 
-  const priceInCents = Math.round(sale_price * 100);
-  const totalCentsBeforeDiscount = priceInCents * quantity;
-
   const clampedDiscount = Math.max(0, Math.min(100, discount));
-
-  const totalCentsAfterDiscount = Math.round(
-    (totalCentsBeforeDiscount * (100 - clampedDiscount)) / 100,
-  );
-
-  return totalCentsAfterDiscount / 100;
+  return sale_price * quantity * (1 - clampedDiscount / 100);
 }
 
-/**  часть 2
+/**
  * Функция для расчета бонусов
- * @param index порядковый номер в отсортированном массиве
- * @param total общее число продавцов
- * @param seller карточка продавца
+ * @param {number} index - порядковый номер в отсортированном массиве
+ * @param {number} total - общее число продавцов
+ * @param {Object} seller - карточка продавца
  * @returns {number}
  */
 function calculateBonusByProfit(index, total, seller) {
-  // @TODO: Расчет бонуса от позиции в рейтинге
   const { profit } = seller;
 
   if (index === 0) {
-    return profit * 0.15; //если первое место (номер 0) - то 15% бонусов
+    return profit * 0.15;
   } else if (index === 1 || index === 2) {
-    return profit * 0.1; // аналогично 10% для второго и третьего мест
+    return profit * 0.1;
   } else if (index === total - 1) {
     return 0;
   } else {
-    return profit * 0.05; // пять процентов бонусов всем, кроме самого последнего места
+    return profit * 0.05;
   }
 }
 
-/** часть 3
+/**
  * Функция для анализа данных продаж
- * @param data
- * @param options
+ * @param {Object} data
+ * @param {Object} options
  * @returns {{revenue, top_products, bonus, name, sales_count, profit, seller_id}[]}
  */
 function analyzeSalesData(data, options) {
-  // 1 @TODO: Проверка входных данных
+  // 1. Проверка входных данных
   if (data == null || typeof data !== "object" || Array.isArray(data)) {
-    //если дата равна null или undefined, тип даты это не объект, дата это массив, то ошибка
     throw new Error("Data must be a plain object");
   }
-  // После проверки, что data объект
   if (!data.sellers) {
     throw new Error("Missing required field: data.sellers");
   }
@@ -125,37 +114,29 @@ function analyzeSalesData(data, options) {
     throw new Error("Missing required field: data.purchase_records");
   }
 
-  const fields = ["purchase_records", "products", "sellers"]; //три обязательных поля в массиве
+  const fields = ["purchase_records", "products", "sellers"];
   fields.forEach((field) => {
-    //функция выполняется для каждого элемента массива
-    const value = data[field]; //значение = дата из поля
+    const value = data[field];
     if (!Array.isArray(value)) {
-      //если значение не массив, то ошибка
       throw new Error(`Missing or invalid array: data.${field}`);
     }
     if (!value.length) {
-      //если длина массива ноль или не найдена, то ошибка
       throw new Error(`Empty array not allowed: data.${field}`);
     }
   });
 
-  // 2 @TODO: Проверка наличия опций
-
+  // 2. Проверка опций
   if (!options || typeof options !== "object") {
     throw new Error("Options must be an object");
   }
 
   const { calculateRevenue, calculateBonus } = options;
-
   if (typeof calculateRevenue !== "function") {
     throw new Error("calculateRevenue must be a function");
   }
-
   if (typeof calculateBonus !== "function") {
     throw new Error("calculateBonus must be a function");
   }
-
-  // profitMargin проверю отдельно
 
   const { profitMargin } = options;
   if (profitMargin !== undefined) {
@@ -168,8 +149,7 @@ function analyzeSalesData(data, options) {
     }
   }
 
-  // 3 @TODO: Подготовка промежуточных данных для сбора статистики
-
+  // 3. Подготовка статистики по продавцам
   const sellerStats = data.sellers.map((seller) => ({
     seller_id: seller.id,
     name: `${seller.first_name} ${seller.last_name}`,
@@ -180,19 +160,17 @@ function analyzeSalesData(data, options) {
     top_products: [],
   }));
 
-  // 4 @TODO: Индексация продавцов и товаров для быстрого доступа через циклы
-
+  // 4. Индексация
   const sellerIndex = {};
-  for (let seller of sellerStats) {
+  for (const seller of sellerStats) {
     sellerIndex[seller.seller_id] = seller;
   }
   const productIndex = {};
-  for (let product of data.products) {
+  for (const product of data.products) {
     productIndex[product.sku] = product;
   }
 
-  // 5 @TODO: Расчет выручки и прибыли для каждого продавца
-
+  // 5. Расчёт выручки и прибыли БЕЗ ОКРУГЛЕНИЙ
   data.purchase_records.forEach((record) => {
     const seller = sellerIndex[record.seller_id];
     if (!seller) {
@@ -200,8 +178,6 @@ function analyzeSalesData(data, options) {
       return;
     }
     seller.sales_count += 1;
-    let recordRevenue = 0;
-    let recordProfit = 0;
 
     record.items.forEach((item) => {
       const product = productIndex[item.sku];
@@ -210,34 +186,29 @@ function analyzeSalesData(data, options) {
         return;
       }
 
+      // Выручка по товару — БЕЗ ОКРУГЛЕНИЯ!
       const itemRevenue = calculateRevenue(item, product);
-      // Округляю каждый вклад до 2 знаков сразу
-      const roundedItemRevenue = Math.round(itemRevenue * 100) / 100;
 
+      // Себестоимость — БЕЗ ОКРУГЛЕНИЯ!
       const cost = product.purchase_price * item.quantity;
-      const itemProfit = roundedItemRevenue - cost;
-      const roundedItemProfit = Math.round(itemProfit * 100) / 100;
 
-      recordRevenue =
-        Math.round((recordRevenue + roundedItemRevenue) * 100) / 100;
-      recordProfit = Math.round((recordProfit + roundedItemProfit) * 100) / 100;
+      // Прибыль — БЕЗ ОКРУГЛЕНИЯ!
+      const profit = itemRevenue - cost;
 
-      if (!seller.products_sold[item.sku]) {
-        seller.products_sold[item.sku] = 0;
-      }
-      seller.products_sold[item.sku] += item.quantity;
+      // Накопление точных значений
+      seller.revenue += itemRevenue;
+      seller.profit += profit;
+
+      // Учёт количества
+      seller.products_sold[item.sku] =
+        (seller.products_sold[item.sku] || 0) + item.quantity;
     });
-
-    seller.revenue = Math.round((seller.revenue + recordRevenue) * 100) / 100;
-    seller.profit = Math.round((seller.profit + recordProfit) * 100) / 100;
   });
 
-  // 6 @TODO: Сортировка продавцов по прибыли
-
+  // 6. Сортировка по прибыли
   sellerStats.sort((a, b) => b.profit - a.profit);
 
-  // 7 @TODO: Назначение премий на основе ранжирования
-
+  // 7. Расчёт бонусов (на основе точного profit)
   const totalSellers = sellerStats.length;
   sellerStats.forEach((seller, index) => {
     seller.bonus = calculateBonus(index, totalSellers, seller);
@@ -247,20 +218,17 @@ function analyzeSalesData(data, options) {
       .slice(0, 10);
   });
 
-  // 8 @TODO: Подготовка итоговой коллекции с нужными полями
-
-  const result = sellerStats.map((seller) => ({
+  // 8. ФИНАЛЬНОЕ ОКРУГЛЕНИЕ ТОЛЬКО ЗДЕСЬ — через toFixed(2) + унарный +
+  return sellerStats.map((seller) => ({
     seller_id: seller.seller_id,
     name: seller.name,
-    revenue: Math.round((seller.revenue || 0) * 100) / 100,
-    profit: Math.round((seller.profit || 0) * 100) / 100,
+    revenue: +seller.revenue.toFixed(2),
+    profit: +seller.profit.toFixed(2),
     sales_count: seller.sales_count,
-    top_products: (seller.top_products || []).map((product) => ({
-      sku: product.sku,
-      quantity: product.quantity,
+    top_products: (seller.top_products || []).map((p) => ({
+      sku: p.sku,
+      quantity: p.quantity,
     })),
-    bonus: Math.round((seller.bonus || 0) * 100) / 100,
+    bonus: +seller.bonus.toFixed(2),
   }));
-
-  return result;
 }
